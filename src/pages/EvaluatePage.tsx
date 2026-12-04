@@ -16,7 +16,7 @@ export function EvaluatePage() {
   const conditionNotes = notesForConditions(profile.conditions);
 
   return (
-    <div className="page">
+    <div className="page report-page">
       <header className="topbar">
         <span className="spacer" />
         <div className="titles">
@@ -38,138 +38,135 @@ export function EvaluatePage() {
         </button>
       </div>
 
-      <section className="card eval-card">
-        <div className="ring-wrap">
-          <svg viewBox="0 0 120 120" aria-hidden="true">
-            <circle cx="60" cy="60" r="52" className="ring-track" />
-            <circle
-              cx="60"
-              cy="60"
-              r="52"
-              className="ring-value"
-              strokeDasharray={`${filled} ${dash}`}
-              transform="rotate(-90 60 60)"
-            />
-          </svg>
-          <div>
-            <strong>{report.score == null ? '—' : report.score}</strong>
-            <span>점</span>
+      <div className="report-layout">
+        <section className="card eval-card">
+          <div className="ring-wrap">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="52" className="ring-track" />
+              <circle
+                cx="60"
+                cy="60"
+                r="52"
+                className="ring-value"
+                strokeDasharray={`${filled} ${dash}`}
+                transform="rotate(-90 60 60)"
+              />
+            </svg>
+            <div>
+              <strong>{report.score == null ? '—' : report.score}</strong>
+              <span>점</span>
+            </div>
           </div>
+          <div className="eval-card-copy">
+            <p className="grade">
+              <img src="/consultant.jpg" alt="" />
+              {report.grade}
+            </p>
+            <p className="muted">{activeEntries.length}종을 기준으로 부족, 과다, 주의 조합을 반영했어요.</p>
+          </div>
+        </section>
+
+        <div className="report-body">
+          {conditionNotes.length > 0 && (
+            <Section title="건강 상태 참고">
+              <div className="toss-list">
+                {conditionNotes.map((note) => (
+                  <div key={note} className="toss-block">
+                    <p>{note}</p>
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {report.synergies.length > 0 && (
+            <Section title="서로 돕는 조합">
+              <div className="toss-list">
+                {report.synergies.map((item) => (
+                  <div key={`${item.kind}-${item.title}`} className="toss-block">
+                    <strong>
+                      {item.title}
+                      <em className={item.kind === 'suggest' ? 'pair-tag suggest' : 'pair-tag'}>
+                        {item.kind === 'suggest' ? '추가 추천' : '이미 갖춤'}
+                      </em>
+                    </strong>
+                    <p>
+                      <EmphasizedText text={item.detail} />
+                    </p>
+                    {item.kind === 'suggest' && item.query && (
+                      <button
+                        type="button"
+                        className="text-btn"
+                        onClick={() => navigate(`/search?q=${encodeURIComponent(item.query ?? '')}`)}
+                      >
+                        {item.query} 검색하기
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {(report.low.length > 0 || report.ok.length > 0 || report.high.length > 0) && (
+            <Section title="영양 현황">
+              <div className="toss-list">
+                {[
+                  ...report.high.map((item) => ({ item, level: 'high' as const, label: '과다' })),
+                  ...report.low.map((item) => ({ item, level: 'low' as const, label: '부족' })),
+                  ...report.ok.map((item) => ({ item, level: 'ok' as const, label: '적정' })),
+                ].map(({ item, level, label }) => (
+                  <div key={item.key} className="toss-row">
+                    <div className="toss-row-left">
+                      <span className={`toss-badge ${level}`}>{label}</span>
+                      <strong>{item.name}</strong>
+                    </div>
+                    <span className={`toss-row-right ${level}`}>
+                      {level === 'low'
+                        ? `${formatNum(item.amount)} / ${formatNum(item.target)}${item.unit}`
+                        : level === 'high'
+                          ? `${formatNum(item.amount)}${item.unit}${item.ul ? ` · 상한 ${formatNum(item.ul)}` : ''}`
+                          : `${formatNum(item.amount)}${item.unit}`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {report.combos.length > 0 && (
+            <Section title="피해야 할 조합">
+              <div className="toss-list">
+                {report.combos.map((combo) => (
+                  <div key={combo.id} className="toss-block">
+                    <strong>{combo.title}</strong>
+                    <p>
+                      <EmphasizedText text={combo.detail} names={combo.names} />
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {report.suggestions.length > 0 && (
+            <Section title="다음에 볼 것">
+              <div className="toss-list">
+                {report.suggestions.map((suggestion) => (
+                  <div key={suggestion.text} className="toss-block">
+                    <p>{suggestion.text}</p>
+                    {suggestion.query && (
+                      <button type="button" className="text-btn" onClick={() => navigate(`/search?q=${encodeURIComponent(suggestion.query ?? '')}`)}>
+                        제품 검색
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
         </div>
-        <p className="grade">
-          <img src="/consultant.jpg" alt="" />
-          {report.grade}
-        </p>
-        <p className="muted">{activeEntries.length}종을 기준으로 부족, 과다, 주의 조합을 반영했어요.</p>
-      </section>
-
-      {conditionNotes.length > 0 && (
-        <Section title="건강 상태 참고">
-          {conditionNotes.map((note) => (
-            <article key={note} className="card status-card">
-              <p>{note}</p>
-            </article>
-          ))}
-        </Section>
-      )}
-
-      {report.synergies.length > 0 && (
-        <Section title="서로 돕는 조합">
-          {report.synergies.map((item) => (
-            <article key={`${item.kind}-${item.title}`} className="card status-card">
-              <strong>
-                {item.title}
-                <em className={item.kind === 'suggest' ? 'pair-tag suggest' : 'pair-tag'}>
-                  {item.kind === 'suggest' ? '추가 추천' : '이미 갖춤'}
-                </em>
-              </strong>
-              <p>
-                <EmphasizedText text={item.detail} />
-              </p>
-              {item.kind === 'suggest' && item.query && (
-                <button
-                  type="button"
-                  className="text-btn"
-                  onClick={() => navigate(`/search?q=${encodeURIComponent(item.query ?? '')}`)}
-                >
-                  {item.query} 검색하기
-                </button>
-              )}
-            </article>
-          ))}
-        </Section>
-      )}
-
-      {report.ok.length > 0 && (
-        <Section title="적정 범위">
-          <p className="muted eval-ok-lead">부족·과다 없이 참고치 안에 있는 항목이에요.</p>
-          <div className="ok-chips">
-            {report.ok.map((item) => (
-              <span key={item.key}>
-                {item.name} {formatNum(item.amount)}
-                {item.unit}
-              </span>
-            ))}
-          </div>
-        </Section>
-      )}
-
-      {report.low.length > 0 && (
-        <Section title="부족한 영양분">
-          {report.low.map((item) => (
-            <p key={item.key} className="eval-line">
-              <strong>{item.name}</strong>
-              <span>
-                {formatNum(item.amount)} / {formatNum(item.target)}
-                {item.unit}
-              </span>
-            </p>
-          ))}
-        </Section>
-      )}
-
-      {report.high.length > 0 && (
-        <Section title="과다한 영양분">
-          {report.high.map((item) => (
-            <p key={item.key} className="eval-line">
-              <strong>{item.name}</strong>
-              <span>
-                {formatNum(item.amount)}
-                {item.unit}
-                {item.ul ? ` · 상한 ${formatNum(item.ul)}` : ''}
-              </span>
-            </p>
-          ))}
-        </Section>
-      )}
-
-      {report.combos.length > 0 && (
-        <Section title="피해야 할 조합">
-          {report.combos.map((combo) => (
-            <article key={combo.id} className="card status-card">
-              <strong>{combo.title}</strong>
-              <p>
-                <EmphasizedText text={combo.detail} names={combo.names} />
-              </p>
-            </article>
-          ))}
-        </Section>
-      )}
-
-      {report.suggestions.length > 0 && (
-        <Section title="다음에 볼 것">
-          {report.suggestions.map((suggestion) => (
-            <article key={suggestion.text} className="card status-card">
-              <p>{suggestion.text}</p>
-              {suggestion.query && (
-                <button type="button" className="text-btn" onClick={() => navigate(`/search?q=${encodeURIComponent(suggestion.query ?? '')}`)}>
-                  신고 제품 검색
-                </button>
-              )}
-            </article>
-          ))}
-        </Section>
-      )}
+      </div>
 
       <button type="button" className="btn primary" onClick={() => navigate('/consult')}>
         AI 상담하기
