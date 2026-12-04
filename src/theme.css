@@ -511,8 +511,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   -webkit-box-decoration-break: clone;
 }
 .em-text .em-tip {
-  color: var(--purple-deep);
-  font-weight: 700;
+  color: #1b4f9c;
+  font-weight: 800;
+  background: #eaf2fe;
+  border-radius: 4px;
+  padding: 0 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 /* 모든 페이지 공통 라운드 강제 */

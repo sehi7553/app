@@ -35,7 +35,7 @@ export const PET_STAGE_AT = {
 
 export const PET_LOOKS: { stage: PetStage; mood: PetMood; label: string; how: string }[] = [
   { stage: 'egg', mood: 'idle', label: '알 속 챙김쥐', how: '아직 시작 전' },
-  { stage: 'egg', mood: 'happy', label: '품는 중인 알', how: '연속 1~2일 · 3일이면 부화' },
+  { stage: 'egg', mood: 'happy', label: '품는 중인 알', how: '오늘 다 챙겼을 때 · 연속 1~2일' },
   { stage: 'egg', mood: 'sick', label: '기운 없는 알', how: '첫날부터 비웠을 때' },
   { stage: 'egg', mood: 'worried', label: '걱정하는 알', how: '알 단계에서 오늘 미완료' },
   { stage: 'baby', mood: 'happy', label: '아기 챙김쥐', how: '연속 3일+ · 부화' },
@@ -105,11 +105,16 @@ export function carePetStatus(
 
   const growDays = [PET_STAGE_AT.baby, PET_STAGE_AT.child, PET_STAGE_AT.teen, PET_STAGE_AT.adult];
 
+  // 오늘 다 챙겼으면 과거 빈 날보다 오늘 완료를 우선합니다.
   let mood: PetMood = 'idle';
-  if (missStreak >= 2) mood = 'sick';
-  else if (todayState.complete === false && todayState.total > 0) mood = streak > 0 ? 'worried' : 'sick';
-  else if (todayState.complete === true && growDays.includes(streak as (typeof growDays)[number])) mood = 'grow';
-  else if (todayState.complete === true || streak > 0) mood = 'happy';
+  if (todayState.complete === true) {
+    mood = growDays.includes(streak as (typeof growDays)[number]) ? 'grow' : 'happy';
+  } else if (todayState.complete === false && todayState.total > 0) {
+    if (missStreak >= 2) mood = 'sick';
+    else mood = streak > 0 ? 'worried' : 'sick';
+  } else if (streak > 0) {
+    mood = 'happy';
+  }
 
   const title =
     stage === 'adult'

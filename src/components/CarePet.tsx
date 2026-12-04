@@ -93,7 +93,25 @@ function PetSprite({ stage, mood }: { stage: PetStage; mood: PetMood }) {
           <path d="M42 58c8-10 28-10 36 0" fill="none" stroke="#f0c27a" strokeWidth="2" opacity="0.5" />
           <circle cx="50" cy="64" r="3" fill="#5b4636" />
           <circle cx="70" cy="64" r="3" fill="#5b4636" />
-          <path d={sick || worried ? 'M52 78c4 2 12 2 16 0' : 'M52 76c4 6 12 6 16 0'} fill="none" stroke="#5b4636" strokeWidth="2.4" strokeLinecap="round" />
+          <path
+            d={
+              blush
+                ? 'M50 74c5 9 15 9 20 0'
+                : sick || worried
+                  ? 'M52 78c4 2 12 2 16 0'
+                  : 'M54 76h12'
+            }
+            fill="none"
+            stroke="#5b4636"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          {blush && (
+            <>
+              <ellipse cx="44" cy="72" rx="3.5" ry="2.2" fill="#ffb4b4" opacity="0.7" />
+              <ellipse cx="76" cy="72" rx="3.5" ry="2.2" fill="#ffb4b4" opacity="0.7" />
+            </>
+          )}
         </svg>
       ) : (
         <svg viewBox="0 0 120 120" className="pet-svg">

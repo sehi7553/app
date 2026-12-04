@@ -1,7 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DISCLAIMER } from '../data/nutrients';
-import { blockedReply, reply, stackBrief, withSqueak } from '../lib/consult';
+import { EmphasizedText } from '../components/EmphasizedText';
+import {
+  blockedReply,
+  pickConsultHighlights,
+  reply,
+  squeakLines,
+  stackBrief,
+  stripMedicalBoilerplate,
+  withSqueak,
+} from '../lib/consult';
 import { useApp } from '../state/AppState';
 
 const GEMINI_KEY = 'nutri.consult.geminikey';
@@ -84,10 +93,11 @@ export function ConsultPage() {
           setNeedsKey(true);
           setKeyMessage(body.message || '');
         } else if (body.ok) setNeedsKey(false);
-        const answer = withSqueak(body.ok && body.answer ? body.answer : reply(question, ctx));
+        const rawAnswer = body.ok && body.answer ? body.answer : reply(question, ctx);
+        const answer = withSqueak(stripMedicalBoilerplate(rawAnswer));
         app.addExchange(question, answer);
       } catch {
-        app.addExchange(question, reply(question, ctx));
+        app.addExchange(question, withSqueak(stripMedicalBoilerplate(reply(question, ctx))));
       } finally {
         busy.current = false;
         setTyping(false);
@@ -166,7 +176,17 @@ export function ConsultPage() {
           ) : (
             <div key={message.id} className="msg-row">
               <img className="avatar" src="/consultant.jpg" alt="" />
-              <div className="bubble bot">{withSqueak(message.text)}</div>
+              <div className="bubble bot">
+                {(() => {
+                  const highlights = pickConsultHighlights(message.text, 4);
+                  return squeakLines(message.text).map((line, index) => (
+                    <Fragment key={`${message.id}-${index}`}>
+                      {index > 0 ? <br /> : null}
+                      <EmphasizedText text={line} phrases={highlights} />
+                    </Fragment>
+                  ));
+                })()}
+              </div>
             </div>
           ),
         )}

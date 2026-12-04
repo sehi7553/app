@@ -183,7 +183,11 @@ export function SearchPage() {
 
       {query.trim().length >= 2 && (
         <section className="official-block">
-          {officialState === 'loading' && <p className="muted">신고 내용을 가져오고 있어요.</p>}
+          {officialState === 'loading' && (
+            <div className="search-load-more">
+              <span className="search-spinner" aria-label="불러오는 중" />
+            </div>
+          )}
           {officialState === 'error' && <p className="muted">{officialMessage}</p>}
           {officialState === 'key' && (
             <div className="key-box">

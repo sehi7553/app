@@ -10,7 +10,7 @@ const KEY = 'nutri.consult.v2';
 const WELCOME: ChatMessage = {
   id: 'm-welcome',
   role: 'assistant',
-  text: '안녕, 나는 영양 상담사 쥐야.찍🐭 등록한 영양제를 쉬운 말로 같이 봐 줄게.찍🐭 진단은 아니고, 하루 기준이랑만 비교해.찍🐭',
+  text: '안녕, 나는 영양 상담사 쥐야.찍🐭\n등록한 영양제를 쉬운 말로 같이 봐 줄게.찍🐭\n진단은 아니고, 하루 기준이랑만 비교해.찍🐭',
 };
 
 function normalizeProfile(profile: Profile): Profile {

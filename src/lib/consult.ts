@@ -46,12 +46,14 @@ function findMentioned(question: string, products: Product[]) {
 
 export function withSqueak(text: string) {
   return text
+    .replace(/\r\n/g, '\n')
     .split('\n')
-    .map((line) => {
+    .flatMap((line) => {
       const trimmed = line.trim();
-      if (!trimmed) return '';
+      if (!trimmed) return [];
+      // 찍🐭 뒤에 공백이 없어도 문장 단위로 자릅니다.
       return trimmed
-        .split(/(?<=[.!?…。](?:찍🐭)?)\s+/)
+        .split(/(?<=찍🐭)\s*|(?<=[.!?…。])(?!찍🐭)\s+/)
         .map((part) => {
           let sentence = part.trim();
           if (!sentence) return '';
@@ -65,11 +67,102 @@ export function withSqueak(text: string) {
           }
           return `${sentence}.찍🐭`;
         })
-        .filter(Boolean)
-        .join(' ');
+        .filter(Boolean);
     })
-    .filter((line) => line.length > 0)
     .join('\n');
+}
+
+/** 답 끝에 습관적으로 붙는 의사·약사 안내 문장을 걷어냅니다. */
+export function stripMedicalBoilerplate(text: string) {
+  return text
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => {
+      if (!line) return false;
+      const plain = line.replace(/찍🐭/g, '').replace(/\s+/g, ' ').trim();
+      if (/(의사|약사)/.test(plain) && /(확인|물어|여쭤|상담|상의)/.test(plain) && plain.length <= 90) {
+        return false;
+      }
+      return true;
+    })
+    .map((line) =>
+      line
+        .replace(
+          /\s*(?:혹시\s*)?(?:건강(?:에\s*대해)?\s*)?(?:더\s*)?(?:걱정|궁금)[^.!?\n]{0,40}(?:의사|약사)[^.!?\n]{0,40}(?:확인|물어|여쭤|상담|상의)[^.!?\n]*[.!?]?찍🐭?/g,
+          '',
+        )
+        .replace(/\s*(?:의사|약사)(?:님)?(?:께|에게|한테)[^.!?\n]{0,40}(?:확인|물어|여쭤|상담|상의)[^.!?\n]*[.!?]?찍🐭?/g, '')
+        .trim(),
+    )
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function squeakLines(text: string) {
+  return withSqueak(stripMedicalBoilerplate(text))
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/** 상담 답에서 핵심 표현을 몇 개 고릅니다. */
+export function pickConsultHighlights(text: string, max = 4): string[] {
+  const cleaned = text.replace(/찍🐭/g, ' ');
+  const found: { phrase: string; score: number; index: number }[] = [];
+
+  const push = (phrase: string, score: number, index: number) => {
+    const value = phrase.trim();
+    if (value.length < 2 || value.length > 48) return;
+    found.push({ phrase: value, score, index });
+  };
+
+  for (const match of cleaned.matchAll(/"([^"]{2,40})"/g)) {
+    push(match[1], 45, match.index ?? 0);
+  }
+
+  for (const match of cleaned.matchAll(
+    /([가-힣A-Za-z0-9]+)\s+\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?\s*(?:μg|ug|mg|억\s*CFU)?/gi,
+  )) {
+    push(match[0], 90, match.index ?? 0);
+  }
+
+  for (const match of cleaned.matchAll(
+    /(비타민\s*[A-Z0-9가-힣]*|오메가\s*-?\s*3|마그네슘|칼슘|철분|아연|엽산|루테인|프로바이오틱스|비오틴)\s+\d+(?:\.\d+)?\s*(?:μg|ug|mg|억\s*CFU)/gi,
+  )) {
+    push(match[0], 75, match.index ?? 0);
+  }
+
+  for (const tip of [
+    '2시간 이상',
+    '같은 시간대',
+    '시간을 나눠',
+    '상한',
+    '과다',
+    '부족',
+    '참고치보다 적',
+    '참고치보다 많',
+    '적정',
+    '아침',
+    '저녁',
+    '식후',
+    '식전',
+  ]) {
+    const index = cleaned.indexOf(tip);
+    if (index >= 0) {
+      const high = tip === '상한' || tip === '과다' || tip === '부족' || tip.includes('참고치');
+      push(tip, high ? 65 : 55, index);
+    }
+  }
+
+  found.sort((a, b) => b.score - a.score || a.index - b.index);
+  const picked: string[] = [];
+  for (const item of found) {
+    if (picked.length >= max) break;
+    if (picked.some((phrase) => phrase.includes(item.phrase) || item.phrase.includes(phrase))) continue;
+    picked.push(item.phrase);
+  }
+  return picked;
 }
 
 function list(names: string[], empty: string) {
@@ -179,7 +272,7 @@ export function stackBrief(ctx: ConsultContext) {
     `주의 조합: ${combos.join(' / ') || '없음'}.`,
     '등록 제품:',
     lines.join('\n') || '- 없음',
-    '답할 때 마이에서 고른 고민·건강 상태를 꼭 연결해서, 등록 영양제의 부족/적정/과다 숫자와 함께 구체적으로 말하세요. 진단·처방처럼 단정하지 마세요.',
+    '답할 때 마이에서 고른 고민·건강 상태를 꼭 연결해서, 등록 영양제의 부족/적정/과다 숫자와 함께 구체적으로 말하세요. 진단·처방처럼 단정하지 마세요. 매 답마다 의사·약사 안내는 붙이지 마세요.',
   ]
     .join('\n')
     .slice(0, 5000);

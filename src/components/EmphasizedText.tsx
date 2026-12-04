@@ -24,8 +24,17 @@ function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export function EmphasizedText({ text, names = [] }: { text: string; names?: string[] }) {
-  const highlights = [...new Set([...names, ...TIP_PHRASES])]
+export function EmphasizedText({
+  text,
+  names = [],
+  phrases,
+}: {
+  text: string;
+  names?: string[];
+  /** 지정하면 TIP_PHRASES 대신 이 목록만 강조합니다. */
+  phrases?: string[];
+}) {
+  const highlights = [...new Set([...(phrases ?? TIP_PHRASES), ...names])]
     .filter(Boolean)
     .sort((a, b) => b.length - a.length);
   if (highlights.length === 0) return <>{text}</>;
