@@ -12,10 +12,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const key = normalizeGeminiKey(fromHeader || process.env.GEMINI_API_KEY);
 
   const payload = (req.body ?? {}) as { question?: unknown; context?: unknown; history?: unknown };
-  const question = typeof payload.question === 'string' ? payload.question : '';
-  const context = typeof payload.context === 'string' ? payload.context : '';
-  const history = Array.isArray(payload.history) ? payload.history : [];
-
-  const result = await askConsult({ question, context, history, key });
+  const result = await askConsult({
+    question: typeof payload.question === 'string' ? payload.question : '',
+    context: typeof payload.context === 'string' ? payload.context : '',
+    history: Array.isArray(payload.history) ? payload.history : [],
+    key,
+  });
   res.status(result.status).json(result.body);
 }
