@@ -157,7 +157,7 @@ export function EvaluatePage() {
                     <p>{suggestion.text}</p>
                     {suggestion.query && (
                       <button type="button" className="text-btn" onClick={() => navigate(`/search?q=${encodeURIComponent(suggestion.query ?? '')}`)}>
-                        제품 검색
+                        {suggestion.query} 제품 검색
                       </button>
                     )}
                   </div>

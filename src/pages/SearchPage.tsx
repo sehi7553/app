@@ -35,10 +35,21 @@ export function SearchPage() {
     setPage(1);
   }, [paramQuery]);
 
-  const official = useMemo(
-    () => rows.map((row) => mapOfficial(row)).filter((product): product is Product => Boolean(product)),
-    [rows],
-  );
+  const official = useMemo(() => {
+    const q = query.trim().toLowerCase().replace(/\s+/g, '');
+    const list = rows.map((row) => mapOfficial(row)).filter((product): product is Product => Boolean(product));
+    if (!q) return list;
+    const scoreOf = (name: string) => {
+      const n = name.toLowerCase().replace(/\s+/g, '');
+      if (n === q) return 0;
+      if (n.startsWith(q)) return 1;
+      if (n.includes(q)) return 2;
+      // 검색어가 제품명 앞쪽에 가까울수록 우선
+      const at = n.indexOf(q);
+      return at < 0 ? 50 : 3 + Math.min(20, Math.floor(at / 4));
+    };
+    return [...list].sort((a, b) => scoreOf(a.name) - scoreOf(b.name) || a.name.localeCompare(b.name, 'ko'));
+  }, [rows, query]);
   const selected = official.find((product) => product.id === selectedId) ?? null;
   const selectedConflicts = useMemo(() => {
     if (!selected) return [];
@@ -160,9 +171,6 @@ export function SearchPage() {
           직접 등록
         </button>
       </header>
-      <div className="shelf-banner">
-        <img src="/shelf.jpg" alt="코르크 마개의 영양제 병과 캡슐, 정제" />
-      </div>
       <label className="searchbar">
         <IconSearch />
         <input
@@ -175,10 +183,10 @@ export function SearchPage() {
       {preset && <p className="muted">추가하면 {slotLabel(preset)} 시간이 미리 선택돼요.</p>}
 
       {query.trim().length < 2 && (
-        <div className="empty-block flat">
+        <section className="search-guide">
           <strong>제품명을 검색해 주세요</strong>
-          <p>식약처 신고 내용 그대로 섭취방법, 성상, 기능성, 기준규격, 주의사항을 보여 드려요.</p>
-        </div>
+          <p>식약처 신고 제품에서 찾아드려요.</p>
+        </section>
       )}
 
       {query.trim().length >= 2 && (
@@ -210,7 +218,7 @@ export function SearchPage() {
           {officialState === 'done' && official.length === 0 && <p className="muted">이 이름과 맞는 신고 제품이 없어요.</p>}
           {official.length > 0 && (
             <>
-              <p className="muted">신고 {total.toLocaleString('ko-KR')}건 중 {official.length}건. 제품을 누르면 위에 상세가 열려요.</p>
+              <p className="muted">신고 {total.toLocaleString('ko-KR')}건 중 {official.length}건. 제품을 누르면 아래에 상세가 열려요.</p>
               {selected && (
                 <div id="picked-supplement" className="picked">
                   <div className="picked-bar">
@@ -220,8 +228,13 @@ export function SearchPage() {
                       <p>{selected.brand}</p>
                       <em className="timing-rec">{recommendTiming(selected).label}</em>
                     </div>
-                    <button type="button" className="btn primary picked-add" onClick={addSelected}>
-                      {entryByProduct(selected.id) ? '시간 추가' : '추가'}
+                    <button
+                      type="button"
+                      className="text-btn picked-add"
+                      aria-label={entryByProduct(selected.id) ? '시간 추가' : '추가'}
+                      onClick={addSelected}
+                    >
+                      +
                     </button>
                   </div>
                   {selectedConflicts.length > 0 && (

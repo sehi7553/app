@@ -140,8 +140,11 @@ export function carePetStatus(
 
   let line = '영양제를 등록하고 매일 챙기면 제가 자라요.';
   if (todayState.total === 0) line = '오늘 먹을 영양제가 없어요. 등록하면 같이 키워요.';
-  else if (mood === 'sick') line = missStreak >= 2 ? `${missStreak}일째 비었대요… 조금만 챙겨 주세요.` : '오늘 아직 비어 있어서 기운이 없어요.';
-  else if (mood === 'worried') line = `연속 ${streak}일인데 오늘 ${todayState.taken}/${todayState.total}만 챙겼어요.`;
+  else if (todayState.taken > 0 && todayState.complete === false) {
+    line = `오늘 ${todayState.taken}/${todayState.total} 챙겼어요. 조금만 더 하면 돼요.`;
+  } else if (mood === 'sick') {
+    line = missStreak >= 2 ? `${missStreak}일째 비었대요… 조금만 챙겨 주세요.` : '오늘 아직 비어 있어서 기운이 없어요.';
+  } else if (mood === 'worried') line = `연속 ${streak}일인데 오늘 ${todayState.taken}/${todayState.total}만 챙겼어요.`;
   else if (mood === 'grow') {
     if (streak === PET_STAGE_AT.baby) line = '알에서 나왔어요! 이제부터 같이 커가요.';
     else line = `와! 연속 ${streak}일! 한 단계 더 자랐어요.`;

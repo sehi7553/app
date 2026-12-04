@@ -2,8 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { buildReport } from '../lib/analyze';
 import { formatDateKey, isSameDay, stripTime, uid } from '../lib/dates';
 import { activeEntries as selectActive, takenOn } from '../lib/stats';
-import { catalogWith, loadState, saveState } from '../lib/storage';
-import type { AlarmMap, ChatMessage, Entry, Persisted, Product, Profile, Slot } from '../types';
+import { hasUnreadNotices, noticeIds } from '../lib/notices';
+import { catalogWith, freshWelcome, loadState, saveState } from '../lib/storage';
+import type { AlarmMap, ChatMessage, ConsultLink, Entry, Persisted, Product, Profile, Slot } from '../types';
 
 export type Overlay =
   | { type: 'profile' }
@@ -44,7 +45,8 @@ interface AppValue {
   keepProduct: (product: Product) => void;
   removeCustom: (productId: string) => void;
   messages: Persisted['messages'];
-  addExchange: (user: string, assistant: string) => void;
+  addExchange: (user: string, assistant: string, links?: ConsultLink[]) => void;
+  clearMessages: () => void;
   clearEntries: () => void;
   toast: string | null;
   showToast: (message: string) => void;
@@ -56,6 +58,9 @@ interface AppValue {
   setAlarm: (slot: Slot, time: string) => void;
   clearAlarm: (slot: Slot) => void;
   markAlarmFired: (key: string) => void;
+  currentNoticeIds: string[];
+  unreadNotices: boolean;
+  markNoticesRead: () => void;
 }
 
 const Ctx = createContext<AppValue | null>(null);
@@ -103,6 +108,15 @@ export function AppState({ children }: { children: ReactNode }) {
   const report = useMemo(() => buildReport(active, products, data.profile.sex), [active, products, data.profile.sex]);
   const takenIds = useMemo(() => takenOn(data.checks, dateKey, active), [data.checks, dateKey, active]);
   const takenSet = useMemo(() => new Set(takenIds), [takenIds]);
+  const remainingEntries = useMemo(
+    () => active.filter((entry) => !takenSet.has(entry.id)),
+    [active, takenSet],
+  );
+  const currentNoticeIds = useMemo(
+    () => noticeIds({ dateKey, remaining: remainingEntries, report }),
+    [dateKey, remainingEntries, report],
+  );
+  const unreadNotices = hasUnreadNotices(currentNoticeIds, data.noticeSeen);
 
   const setSelectedDate = useCallback((date: Date) => setSelectedDateState(stripTime(date)), []);
   const shiftDate = useCallback((days: number) => {
@@ -206,15 +220,27 @@ export function AppState({ children }: { children: ReactNode }) {
       showToast('직접 등록한 제품을 지웠어요');
     },
     messages: data.messages,
-    addExchange: (user, assistant) => {
+    addExchange: (user, assistant, links) => {
       setData((current) => ({
         ...current,
         messages: [
           ...current.messages,
           { id: uid('m'), role: 'user' as const, text: user },
-          { id: uid('m'), role: 'assistant' as const, text: assistant },
+          {
+            id: uid('m'),
+            role: 'assistant' as const,
+            text: assistant,
+            ...(links && links.length > 0 ? { links } : {}),
+          },
         ].slice(-40) satisfies ChatMessage[],
       }));
+    },
+    clearMessages: () => {
+      setData((current) => ({
+        ...current,
+        messages: [freshWelcome()],
+      }));
+      showToast('상담 기록을 지웠어요');
     },
     clearEntries: () => {
       setData((current) => ({
@@ -247,6 +273,19 @@ export function AppState({ children }: { children: ReactNode }) {
       setData((current) =>
         current.alarmFired.includes(key) ? current : { ...current, alarmFired: [...current.alarmFired, key].slice(-80) },
       );
+    },
+    currentNoticeIds,
+    unreadNotices,
+    markNoticesRead: () => {
+      setData((current) => {
+        const next = new Set(current.noticeSeen);
+        for (const id of currentNoticeIds) next.add(id);
+        const noticeSeen = [...next].slice(-120);
+        if (noticeSeen.length === current.noticeSeen.length && noticeSeen.every((id, index) => id === current.noticeSeen[index])) {
+          return current;
+        }
+        return { ...current, noticeSeen };
+      });
     },
   };
 

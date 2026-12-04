@@ -3,7 +3,7 @@ import { isConditionId } from '../data/conditions';
 import { isConcernId } from '../data/concerns';
 import type { AlarmMap, ChatMessage, Persisted, Product, Profile, Slot } from '../types';
 import { uid } from './dates';
-import { enrichProduct } from './official';
+import { enrichProduct, repairCustomNutrients } from './official';
 
 const KEY = 'nutri.consult.v2';
 
@@ -38,6 +38,7 @@ export function createSeed(): Persisted {
     messages: [WELCOME],
     alarms: {},
     alarmFired: [],
+    noticeSeen: [],
   };
 }
 
@@ -57,7 +58,10 @@ function withAlarms(data: Persisted): Persisted {
   const alarmFired = Array.isArray(data.alarmFired)
     ? data.alarmFired.filter((item): item is string => typeof item === 'string').slice(-80)
     : [];
-  return { ...data, alarms, alarmFired };
+  const noticeSeen = Array.isArray(data.noticeSeen)
+    ? data.noticeSeen.filter((item): item is string => typeof item === 'string').slice(-120)
+    : [];
+  return { ...data, alarms, alarmFired, noticeSeen };
 }
 
 function isPersisted(value: unknown): value is Persisted {
@@ -79,9 +83,12 @@ export function loadState(): Persisted {
     if (!isPersisted(parsed)) return fallback;
     const state = withAlarms(parsed);
     state.profile = normalizeProfile(state.profile as Profile);
+    state.customProducts = state.customProducts.map((product) => repairCustomNutrients(product));
     state.messages = state.messages.map((message) =>
       message.id === 'm-welcome' ? { ...message, text: WELCOME.text } : message,
     );
+    // 이름·함량 보정을 저장해 다음에도 같은 오류가 다시 안 보이게 합니다.
+    saveState(state);
     return state;
   } catch {
     return fallback;

@@ -1,7 +1,7 @@
 import { CONDITION_MAP } from '../data/conditions';
 import { CONCERN_MAP } from '../data/concerns';
 import { NUTRIENT_MAP } from '../data/nutrients';
-import type { ConcernId, ConditionId, Entry, NutrientKey, Product, Sex } from '../types';
+import type { ConcernId, ConditionId, ConsultLink, Entry, NutrientKey, Product, Sex } from '../types';
 import { slotLabel } from '../types';
 import { analyze, buildReport, gradeOf, type Report } from './analyze';
 import { formatNum } from './format';
@@ -45,31 +45,33 @@ function findMentioned(question: string, products: Product[]) {
 }
 
 export function withSqueak(text: string) {
-  return text
+  const sentences = text
     .replace(/\r\n/g, '\n')
     .split('\n')
     .flatMap((line) => {
       const trimmed = line.trim();
-      if (!trimmed) return [];
-      // 찍🐭 뒤에 공백이 없어도 문장 단위로 자릅니다.
+      if (!trimmed) return [] as string[];
       return trimmed
         .split(/(?<=찍🐭)\s*|(?<=[.!?…。])(?!찍🐭)\s+/)
         .map((part) => {
           let sentence = part.trim();
           if (!sentence) return '';
-          if (/[.!?…。]찍🐭$/.test(sentence)) return sentence;
           sentence = sentence.replace(/\s*찍(?:🐭)?\s*$/, '');
           sentence = sentence.replace(/\s*찍(?:🐭)?\s*([.!?…。]+)$/, '$1');
-          const mark = sentence.match(/[.!?…。]+$/);
-          if (mark) {
-            const body = sentence.slice(0, -mark[0].length).replace(/\s+$/, '');
-            return `${body}${mark[0].slice(-1)}찍🐭`;
-          }
-          return `${sentence}.찍🐭`;
+          if (!/[.!?…。]$/.test(sentence)) sentence = `${sentence}.`;
+          return sentence;
         })
         .filter(Boolean);
-    })
-    .join('\n');
+    });
+
+  // 문장마다 붙이면 읽기 힘들어서, 단락(2~3문장) 끝에만 찍🐭를 둡니다.
+  const lines: string[] = [];
+  for (let index = 0; index < sentences.length; index += 1) {
+    const sentence = sentences[index];
+    const endOfChunk = index === sentences.length - 1 || (index + 1) % 2 === 0;
+    lines.push(endOfChunk ? sentence.replace(/([.!?…。])$/, '$1찍🐭') : sentence);
+  }
+  return lines.join('\n');
 }
 
 /** 답 끝에 습관적으로 붙는 의사·약사 안내 문장을 걷어냅니다. */
@@ -282,6 +284,52 @@ export function reply(question: string, ctx: ConsultContext) {
   return withSqueak(plainReply(question, ctx));
 }
 
+/** 상담 답 아래에 붙일 제품 검색 링크. 부족·추천·고민 맥락일 때만. */
+export function consultSearchLinks(question: string, ctx: ConsultContext): ConsultLink[] {
+  const raw = question.trim();
+  const q = raw.toLowerCase().replace(/\s+/g, '');
+  if (!raw) return [];
+  if (/과다|많아요|너무많|상한|초과|겹치/.test(q) && !/부족|추천|사야|추가|고민|맞춰/.test(q)) return [];
+  if (/오늘|챙겼|체크|남았|남은|언제|시간대|아침|점심|저녁|취침|자기전/.test(q) && !/부족|추천|고민|맞춰|영양분/.test(q)) {
+    return [];
+  }
+  if (/조합|같이|함께|궁합|간격|피해야|주의/.test(q) && !/부족|추천|사야|추가|고민/.test(q)) return [];
+
+  const links: ConsultLink[] = [];
+  const push = (query: string, label?: string) => {
+    const next = query.trim();
+    if (!next || links.some((item) => item.query === next) || links.length >= 5) return;
+    links.push({ query: next, label: label ?? `${next} 제품 검색` });
+  };
+
+  for (const suggestion of ctx.report.suggestions) {
+    if (suggestion.query) push(suggestion.query);
+  }
+  for (const synergy of ctx.report.synergies) {
+    if (synergy.kind === 'suggest' && synergy.query) push(synergy.query);
+  }
+
+  const wantProducts =
+    /부족|모자|결핍|추천|사야|추가|고민|맞춰|영양분|뭐가필요|필요한|점수|평가|어때|알려줘/.test(raw) ||
+    /체중|콜레스테롤|혈당|피로|면역|수면|피부|모발|눈|장|소화|고혈압|당뇨|신장|간|빈혈|활력|환절기/.test(raw) ||
+    hitsNoProduct(raw, ctx);
+
+  if (wantProducts) {
+    for (const item of ctx.report.low) push(item.name);
+    for (const group of buildFocusGroups(ctx.concerns, ctx.conditions, ctx.report.nutrients)) {
+      for (const item of group.nutrients) {
+        if (item.kind === 'help' && item.status?.level === 'low') push(item.name);
+      }
+    }
+  }
+
+  return links;
+}
+
+function hitsNoProduct(question: string, ctx: ConsultContext) {
+  return findMentioned(question, ctx.products).length === 0 && ctx.report.low.length > 0;
+}
+
 function plainReply(question: string, ctx: ConsultContext) {
   const raw = question.trim();
   const q = raw.toLowerCase().replace(/\s+/g, '');
@@ -332,7 +380,7 @@ function plainReply(question: string, ctx: ConsultContext) {
 
   if (/부족|모자|덜|빈칸|결핍/.test(q)) {
     if (ctx.report.low.length === 0) return '등록한 영양제만 보면, 하루 기준보다 적은 성분은 없어요. 밥으로 먹는 양은 여기 안 들어가요.';
-    return `영양제만 보면 이런 성분이 하루 기준보다 적어요. ${lowNames.join(', ')}. 밥으로 이미 충분히 드시면 더 안 사도 돼요.`;
+    return `영양제만 보면 이런 성분이 하루 기준보다 적어요. ${lowNames.join(', ')}. 밥으로 이미 충분히 드시면 더 안 사도 돼요. 아래에서 관련 제품을 바로 찾아볼 수 있어요.`;
   }
 
   if (/조합|같이|함께|궁합|간격|피해야|주의/.test(q)) {

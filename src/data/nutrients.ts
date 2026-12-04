@@ -94,7 +94,7 @@ export const NUTRIENTS: NutrientMeta[] = [
     targetFemale: 100,
     targetCommon: 100,
     ul: 2000,
-    highAt: 1000,
+    highAt: 500,
     watch: true,
     blurb: '식사로도 채우기 쉬운 편이에요. 철분과 함께 챙기면 흡수를 돕는 쪽으로 알려져 있어요.',
   },

@@ -219,9 +219,13 @@ body {
 .alarm-toggle.on { background: var(--purple-soft); color: var(--purple-deep); }
 .filing-fold summary::after, .hint button, .text-btn { color: var(--purple); }
 
-.nutrient-edit select, .nutrient-edit input,
 .chip, .ok-chips span {
   background: #f2f4f6;
+  border: 0;
+  box-shadow: none;
+}
+.nutrient-edit select, .nutrient-edit input {
+  background: white;
   border: 0;
   box-shadow: none;
 }
@@ -255,7 +259,12 @@ body {
   background: var(--purple);
   color: white;
 }
-.slot-add, .composer button, .cabinet-fab { background: var(--purple); box-shadow: none; }
+.slot-add, .composer button { background: var(--purple); box-shadow: none; }
+.cabinet-fab {
+  background: transparent;
+  color: var(--purple);
+  box-shadow: none;
+}
 .composer button:disabled, .picked-add:disabled { background: #e5e8eb; color: #8b95a1; }
 .cal-grid button.on { background: var(--purple); color: white; }
 .row-main.selected { outline-color: #c9defe; }
@@ -581,7 +590,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .searchbar, .composer input { padding: 0 var(--pad) !important; }
 .field input, .field textarea { padding: var(--pad-sm) var(--pad) !important; }
-.composer button, .alarm-toggle, .picked-add, .btn.picked-add { padding-left: var(--pad) !important; padding-right: var(--pad) !important; }
+.composer button, .alarm-toggle { padding-left: var(--pad) !important; padding-right: var(--pad) !important; }
+.picked-add, .btn.picked-add { padding: 0 !important; }
 .chip, .pro-btn, .ok-chips span, .meta-row span, .dark-pill, .tag {
   padding-left: var(--pad-sm) !important;
   padding-right: var(--pad-sm) !important;

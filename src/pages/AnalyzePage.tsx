@@ -76,7 +76,7 @@ export function AnalyzePage() {
           {report.low.length > 0 && (
             <section className="analyze-block" id="low">
               <h2 className="section-label">부족 {report.low.length}</h2>
-              <NutrientOrbs items={report.low} empty="" />
+              <NutrientOrbs items={report.low} empty="" searchable />
             </section>
           )}
           {report.high.length > 0 && (
@@ -147,7 +147,16 @@ function targetRatio(item: NutrientStatus) {
   return item.amount / item.target;
 }
 
-function NutrientOrbs({ items, empty }: { items: NutrientStatus[]; empty: string }) {
+function NutrientOrbs({
+  items,
+  empty,
+  searchable = false,
+}: {
+  items: NutrientStatus[];
+  empty: string;
+  searchable?: boolean;
+}) {
+  const navigate = useNavigate();
   const [selected, setSelected] = useState<string | null>(null);
   if (items.length === 0) {
     if (!empty) return null;
@@ -189,12 +198,21 @@ function NutrientOrbs({ items, empty }: { items: NutrientStatus[]; empty: string
           );
         })}
       </div>
-      {current && <NutrientDetail item={current} />}
+      {current && (
+        <NutrientDetail
+          item={current}
+          onSearch={
+            searchable
+              ? () => navigate(`/search?q=${encodeURIComponent(current.name)}`)
+              : undefined
+          }
+        />
+      )}
     </>
   );
 }
 
-function NutrientDetail({ item }: { item: NutrientStatus }) {
+function NutrientDetail({ item, onSearch }: { item: NutrientStatus; onSearch?: () => void }) {
   const percent = Math.round(targetRatio(item) * 100);
   return (
     <article className="card status-card" aria-live="polite">
@@ -222,6 +240,11 @@ function NutrientDetail({ item }: { item: NutrientStatus }) {
           ? item.sources.map((source) => `${source.name} ${formatNum(source.amount)}${item.unit}`).join(' · ')
           : '등록 제품에서는 아직 0'}
       </p>
+      {onSearch && (
+        <button type="button" className="text-btn" onClick={onSearch}>
+          제품 검색하기
+        </button>
+      )}
     </article>
   );
 }

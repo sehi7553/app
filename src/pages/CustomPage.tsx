@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { IconBack } from '../components/Icons';
+import { IconBack, IconPlus } from '../components/Icons';
 import { NUTRIENTS } from '../data/nutrients';
 import { uid } from '../lib/dates';
+import { cleanProductName } from '../lib/official';
 import { useApp } from '../state/AppState';
 import { CATEGORIES, SLOTS, type Category, type NutrientKey, type Product, type Slot } from '../types';
 
@@ -21,7 +22,7 @@ export function CustomPage() {
   const [rows, setRows] = useState<Row[]>([{ key: 'vitaminD', amount: '' }]);
 
   const submit = () => {
-    const trimmed = name.trim();
+    const trimmed = cleanProductName(name);
     if (trimmed.length < 2) {
       showToast('제품 이름을 두 글자 이상 적어 주세요');
       return;
@@ -80,7 +81,19 @@ export function CustomPage() {
           </button>
         ))}
       </div>
-      <p className="section-label">1회 함량</p>
+      <div className="section-label-row">
+        <p className="section-label">1회 함량</p>
+        {rows.length < 4 && (
+          <button
+            type="button"
+            className="section-add"
+            aria-label="성분 추가"
+            onClick={() => setRows((current) => [...current, { key: '', amount: '' }])}
+          >
+            <IconPlus />
+          </button>
+        )}
+      </div>
       {rows.map((row, index) => (
         <div key={`${row.key}-${index}`} className="nutrient-edit">
           <select
@@ -92,7 +105,7 @@ export function CustomPage() {
             <option value="">성분 선택</option>
             {NUTRIENTS.map((nutrient) => (
               <option key={nutrient.key} value={nutrient.key}>
-                {nutrient.key === 'probiotics' ? '프로바이오틱스 (억 CFU, 예: 100)' : `${nutrient.name} (${nutrient.unit})`}
+                {nutrient.key === 'probiotics' ? '프로바이오틱스 (억 CFU)' : `${nutrient.name} (${nutrient.unit})`}
               </option>
             ))}
           </select>
@@ -106,11 +119,6 @@ export function CustomPage() {
           />
         </div>
       ))}
-      {rows.length < 4 && (
-        <button type="button" className="text-btn" onClick={() => setRows((current) => [...current, { key: '', amount: '' }])}>
-          성분 추가
-        </button>
-      )}
       <label className="field">
         <span>메모</span>
         <textarea value={note} maxLength={120} onChange={(event) => setNote(event.target.value)} placeholder="브랜드, 주의할 점" />

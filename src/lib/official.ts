@@ -56,6 +56,7 @@ function clean(text: string | undefined) {
 function normalize(text: string) {
   return text
     .replace(/[µμ㎍]/g, 'ug')
+    .replace(/㎎/g, 'mg')
     .replace(/마이크로그램|mcg/gi, 'ug')
     .replace(/밀리그램/g, 'mg')
     .replace(/아이유/gi, 'IU')
@@ -162,21 +163,22 @@ export function readNutrients(blob: string): Partial<Record<NutrientKey, number>
   const text = normalize(blob);
   const nutrients: Partial<Record<NutrientKey, number>> = {};
   const rules: [NutrientKey, RegExp][] = [
-    ['vitaminB12', /비타민\s*B\s*12|코발라민/i],
+    ['vitaminB12', /비타민\s*B\s*12|코발라민|시아노코발라민/i],
     ['vitaminB6', /비타민\s*B\s*6|피리독신/i],
     ['vitaminD', /비타민\s*D\s*3?|비타민디|콜레칼시페롤/i],
     ['vitaminC', /비타민\s*C|아스코르브산?/i],
-    ['folate', /엽산|폴산/i],
+    ['folate', /엽산|폴산|폴레이트/i],
     ['biotin', /비오틴|바이오틴/i],
     ['vitaminE', /비타민\s*E|토코페롤/i],
     ['vitaminK', /비타민\s*K/i],
     ['vitaminA', /비타민\s*A|레티놀/i],
     ['magnesium', /마그네슘/],
     ['calcium', /칼슘/],
-    ['iron', /철분|헴철/],
+    // 기준규격은 '철로서 10mg'처럼 '철'만 쓰는 경우가 많음
+    ['iron', /철분|헴철|제일철|구연산철|황산철|푸마르산철|철\s*로서|(?<![가-힣A-Za-z])철(?![가-힣A-Za-z])/],
     ['zinc', /아연/],
     ['lutein', /루테인/],
-    ['coq10', /코엔자임\s*Q\s*10|코큐텐/i],
+    ['coq10', /코엔자임\s*Q\s*10|코큐텐|CoQ\s*10/i],
   ];
   for (const [key, name] of rules) {
     const amount = findAmount(text, name, key);
@@ -245,29 +247,77 @@ export function nutrientSummary(nutrients: Product['nutrients']) {
     .join(' · ');
 }
 
+/** 제품명 앞 + 등 잡표시를 걷어냅니다. */
+export function cleanProductName(name: string) {
+  return name.replace(/^[+\s]+/, '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * 직접 등록 제품이 이름과 전혀 다른 성분(특히 비타민C만)으로 저장된 경우를 보정합니다.
+ * 금액을 새로 만들지 않고, 이름에 맞는 키로 옮기거나 잘못된 키만 비웁니다.
+ */
+export function repairCustomNutrients(product: Product): Product {
+  const name = cleanProductName(product.name);
+  const base = name !== product.name ? { ...product, name } : product;
+  if (base.filing) return base;
+
+  const keys = Object.keys(base.nutrients) as NutrientKey[];
+  const onlyVitaminC = keys.length === 1 && keys[0] === 'vitaminC';
+  const nameSaysC = /비타민\s*C|비타\s*C|아스코르브/i.test(name);
+  if (!onlyVitaminC || nameSaysC) return base;
+
+  const amount = base.nutrients.vitaminC ?? 0;
+  const inferred: Partial<Record<NutrientKey, number>> = {};
+  if (/오메가|EPA|DHA|알티지/i.test(name)) inferred.omega3 = amount;
+  if (/마그네슘/.test(name)) inferred.magnesium = amount;
+  if (/칼슘/.test(name)) inferred.calcium = amount;
+  if (/철분|(?<![가-힣])철(?![가-힣])/.test(name)) inferred.iron = amount;
+  if (/아연/.test(name)) inferred.zinc = amount;
+  if (/프로바이오|유산균|생균/.test(name)) inferred.probiotics = amount;
+  if (/루테인/.test(name)) inferred.lutein = amount;
+  if (/비타민\s*D|콜레칼시페롤/i.test(name)) inferred.vitaminD = amount;
+  if (/비타민\s*B\s*12|코발라민/i.test(name)) inferred.vitaminB12 = amount;
+  if (/엽산|폴산/.test(name)) inferred.folate = amount;
+  if (/비타민\s*B\s*6|피리독신/i.test(name)) inferred.vitaminB6 = amount;
+  if (/비오틴|바이오틴/.test(name)) inferred.biotin = amount;
+  if (/코엔자임|코큐텐|CoQ/i.test(name)) inferred.coq10 = amount;
+
+  const nextKeys = Object.keys(inferred);
+  if (nextKeys.length === 0) {
+    return { ...base, nutrients: {}, summary: base.summary || '함량을 다시 확인해 주세요' };
+  }
+  const nutrients = inferred;
+  return {
+    ...base,
+    nutrients,
+    summary: nutrientSummary(nutrients) || base.summary,
+  };
+}
+
 /** 저장된 신고 제품에 균수 등 최신 파싱을 다시 입힙니다. */
 export function enrichProduct(product: Product): Product {
-  if (!product.filing) return product;
+  const repaired = repairCustomNutrients(product);
+  if (!repaired.filing) return repaired;
   const blob = [
-    product.name,
-    product.filing.standard,
-    product.filing.intake,
-    product.filing.functionText,
-    product.filing.caution,
-    product.description,
+    repaired.name,
+    repaired.filing.standard,
+    repaired.filing.intake,
+    repaired.filing.functionText,
+    repaired.filing.caution,
+    repaired.description,
   ]
     .filter(Boolean)
     .join('\n');
   const parsed = readNutrients(blob);
-  if (Object.keys(parsed).length === 0) return product;
-  const nutrients = { ...product.nutrients, ...parsed };
+  if (Object.keys(parsed).length === 0) return repaired;
+  const nutrients = { ...repaired.nutrients, ...parsed };
   const summary = nutrientSummary(nutrients);
   return {
-    ...product,
+    ...repaired,
     nutrients,
-    summary: summary || product.summary,
-    description: product.description.startsWith('식약처에 신고된 건강기능식품') ? '' : product.description,
-    category: /프로바이오|유산균/.test(blob) ? '장' : product.category,
+    summary: summary || repaired.summary,
+    description: repaired.description.startsWith('식약처에 신고된 건강기능식품') ? '' : repaired.description,
+    category: /프로바이오|유산균/.test(blob) ? '장' : repaired.category,
   };
 }
 

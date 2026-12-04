@@ -30,7 +30,14 @@ export function CabinetPage() {
       <header className="topbar">
         <span className="spacer" />
         <h1>내 영양제</h1>
-        <span className="spacer" />
+        <button
+          type="button"
+          className="cabinet-fab"
+          aria-label="영양제 등록"
+          onClick={() => navigate('/search')}
+        >
+          <IconPlus />
+        </button>
       </header>
       <DateStepper />
       {groups.length === 0 && later.length === 0 ? (
@@ -50,6 +57,7 @@ export function CabinetPage() {
               {group.items.map(({ entry, product }) => {
                 const checked = isTaken(entry.id);
                 const timing = recommendTiming(product);
+                const showTimingHint = timing.slot !== entry.slot;
                 return (
                   <SwipeDeleteRow
                     key={entry.id}
@@ -80,7 +88,7 @@ export function CabinetPage() {
                             <small>
                               {formatServings(entry.servings)}회 · {slotLabel(entry.slot)}
                             </small>
-                            <em className="timing-rec">{timing.label}</em>
+                            {showTimingHint && <em className="timing-rec muted-rec">참고 · {timing.label}</em>}
                           </span>
                         </button>
                         <button
@@ -120,14 +128,6 @@ export function CabinetPage() {
           </div>
         </section>
       )}
-      <button
-        type="button"
-        className="cabinet-fab"
-        aria-label="영양제 등록"
-        onClick={() => navigate('/search')}
-      >
-        <IconPlus />
-      </button>
     </div>
   );
 }

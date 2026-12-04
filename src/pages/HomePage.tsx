@@ -24,6 +24,7 @@ export function HomePage() {
     isTaken,
     isToday,
     dateKey,
+    unreadNotices,
   } = app;
 
   const days = weekDays(selectedDate);
@@ -31,12 +32,13 @@ export function HomePage() {
   const pet = useMemo(() => carePetStatus(checks, entries, new Date()), [checks, entries]);
   const taken = activeEntries.filter((entry) => isTaken(entry.id)).length;
   const remaining = activeEntries.length - taken;
+  const careRate = activeEntries.length ? taken / activeEntries.length : 0;
+  const carePct = Math.round(careRate * 100);
   const parts = report.low.length + report.ok.length + report.high.length;
   const lowPct = parts ? Math.round((report.low.length / parts) * 100) : 0;
   const highPct = parts ? Math.round((report.high.length / parts) * 100) : 0;
   const okPct = parts ? Math.max(0, 100 - lowPct - highPct) : 0;
   const delta = stats.totalTaken - stats.prevTaken;
-  const alert = remaining > 0 || report.combos.length > 0 || report.high.length > 0;
   const combo = report.combos[0];
 
   return (
@@ -51,12 +53,9 @@ export function HomePage() {
               <IconCaret />
             </button>
             <div className="header-actions">
-              <button type="button" className="pro-btn" onClick={() => navigate('/evaluate')}>
-                PRO
-              </button>
               <button type="button" className="icon-btn" aria-label="알림" onClick={() => setOverlay({ type: 'notices' })}>
                 <IconBell />
-                {alert && <i className="alert-dot" />}
+                {unreadNotices && <i className="alert-dot" />}
               </button>
               <button type="button" className="icon-btn photo-btn" aria-label="마이" onClick={() => navigate('/my')}>
                 <img src="/consultant.jpg" alt="" />
@@ -232,13 +231,21 @@ export function HomePage() {
       </div>
 
       <section className="metrics">
-        <button type="button" className="card metric" onClick={() => navigate('/cabinet')}>
+        <button type="button" className="card metric metric-care" onClick={() => navigate('/cabinet')}>
           <span className="card-go" aria-hidden="true"><IconForward /></span>
           <span className="metric-k">챙김률</span>
-          <strong className="metric-v">{Math.round(stats.rate * 100)}%</strong>
-          <span className="dark-pill">{remaining === 0 ? (isToday ? '오늘 다 챙겼어요' : '이 날 다 챙겼어요') : `${remaining}개 남았어요`}</span>
+          <strong className="metric-v">{activeEntries.length ? `${carePct}%` : '—'}</strong>
+          <span className="dark-pill">
+            {activeEntries.length === 0
+              ? '등록한 영양제가 없어요'
+              : remaining === 0
+                ? isToday
+                  ? '오늘 다 챙겼어요'
+                  : '이 날 다 챙겼어요'
+                : `${remaining}개 남았어요`}
+          </span>
           <span className="progress">
-            <i style={{ width: `${Math.round(stats.rate * 100)}%` }} />
+            <i style={{ width: `${carePct}%` }} />
           </span>
         </button>
         <button type="button" className="card metric" onClick={() => navigate('/cabinet')}>
@@ -263,9 +270,11 @@ export function HomePage() {
           <span className="metric-k">부족한 영양</span>
           <strong className="metric-v">{report.low.length}가지</strong>
           <span className="muted">
-            {report.nutrients.length === 0 && report.unlinked > 0
-              ? '함량을 못 찾았어요'
-              : report.low.slice(0, 2).map((item) => item.name).join(' · ') || '빈칸 없음'}
+            {activeEntries.length === 0
+              ? '영양제를 등록하면 계산해요'
+              : report.nutrients.length === 0 && report.unlinked > 0
+                ? '함량을 못 찾았어요'
+                : report.low.slice(0, 2).map((item) => item.name).join(' · ') || '빈칸 없음'}
           </span>
         </button>
         <button type="button" className="card metric compact" onClick={() => navigate('/cabinet')}>

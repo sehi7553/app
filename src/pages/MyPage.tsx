@@ -4,20 +4,31 @@ import { useApp } from '../state/AppState';
 import type { ConcernId, ConditionId, Sex } from '../types';
 
 export function MyPage() {
-  const { profile, setProfile } = useApp();
+  const { profile, setProfile, showToast } = useApp();
+
+  const saveProfile = (patch: Parameters<typeof setProfile>[0], message: string) => {
+    setProfile(patch);
+    showToast(message);
+  };
 
   const toggleCondition = (id: ConditionId) => {
     const has = profile.conditions.includes(id);
-    setProfile({
-      conditions: has ? profile.conditions.filter((item) => item !== id) : [...profile.conditions, id],
-    });
+    saveProfile(
+      {
+        conditions: has ? profile.conditions.filter((item) => item !== id) : [...profile.conditions, id],
+      },
+      has ? '건강 상태를 빼 두었어요' : '건강 상태를 저장했어요',
+    );
   };
 
   const toggleConcern = (id: ConcernId) => {
     const has = profile.concerns.includes(id);
-    setProfile({
-      concerns: has ? profile.concerns.filter((item) => item !== id) : [...profile.concerns, id],
-    });
+    saveProfile(
+      {
+        concerns: has ? profile.concerns.filter((item) => item !== id) : [...profile.concerns, id],
+      },
+      has ? '고민을 빼 두었어요' : '고민을 저장했어요',
+    );
   };
 
   return (
@@ -37,12 +48,15 @@ export function MyPage() {
       </section>
 
       <label className="field">
-        <span>부를 이름</span>
+        <span>이름</span>
         <input
           value={profile.name}
           maxLength={12}
           placeholder="선택"
           onChange={(event) => setProfile({ name: event.target.value })}
+          onBlur={() => {
+            if (profile.name.trim()) showToast('이름을 저장했어요');
+          }}
         />
       </label>
 
@@ -61,7 +75,9 @@ export function MyPage() {
               key={id}
               type="button"
               className={selected ? 'on' : ''}
-              onClick={() => setProfile({ sex: id === 'common' ? null : (id as Sex) })}
+              onClick={() =>
+                saveProfile({ sex: id === 'common' ? null : (id as Sex) }, '참고치 기준을 저장했어요')
+              }
             >
               {label}
             </button>

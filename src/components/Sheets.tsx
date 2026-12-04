@@ -48,7 +48,7 @@ function ProfileSheet() {
       <h2>AI 영양제 컨설팅</h2>
       <p className="muted">상담사와 함께 보는 성인 기준 조합이에요. 기록은 이 브라우저에만 저장돼요.</p>
       <label className="field">
-        <span>부를 이름</span>
+        <span>이름</span>
         <input
           value={profile.name}
           maxLength={12}
@@ -96,7 +96,7 @@ function ProfileSheet() {
 }
 
 function NoticeSheet() {
-  const { activeEntries, isTaken, report, isToday, dateKey, getProduct } = useApp();
+  const { activeEntries, isTaken, report, isToday, dateKey, getProduct, markNoticesRead } = useApp();
   const remaining = activeEntries.filter((entry) => !isTaken(entry.id));
   const notes: { title: string; body: string; names?: string[] }[] = [];
   if (remaining.length) {
@@ -111,6 +111,11 @@ function NoticeSheet() {
   for (const item of report.high) {
     notes.push({ title: `${item.name}이 상한 참고치를 넘어요`, body: item.blurb });
   }
+
+  useEffect(() => {
+    markNoticesRead();
+  }, [markNoticesRead]);
+
   return (
     <div className="sheet-body">
       <h2>알림</h2>
@@ -416,7 +421,12 @@ function SlotSheet({ slot, alarmOpen = false }: { slot: Slot; alarmOpen?: boolea
                     <span>
                       <strong>{product.name}</strong>
                       <small>{formatServings(entry.servings)}회</small>
-                      <em className="timing-rec">{recommendTiming(product).label}</em>
+                      {(() => {
+                        const timing = recommendTiming(product);
+                        return timing.slot !== entry.slot ? (
+                          <em className="timing-rec muted-rec">참고 · {timing.label}</em>
+                        ) : null;
+                      })()}
                     </span>
                   </button>
                   <button

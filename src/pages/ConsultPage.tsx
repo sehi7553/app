@@ -4,6 +4,7 @@ import { DISCLAIMER } from '../data/nutrients';
 import { EmphasizedText } from '../components/EmphasizedText';
 import {
   blockedReply,
+  consultSearchLinks,
   pickConsultHighlights,
   reply,
   squeakLines,
@@ -71,6 +72,7 @@ export function ConsultPage() {
       return;
     }
     const ctx = contextFor();
+    const links = consultSearchLinks(question, ctx);
     busy.current = true;
     setTyping(true);
     void (async () => {
@@ -95,9 +97,9 @@ export function ConsultPage() {
         } else if (body.ok) setNeedsKey(false);
         const rawAnswer = body.ok && body.answer ? body.answer : reply(question, ctx);
         const answer = withSqueak(stripMedicalBoilerplate(rawAnswer));
-        app.addExchange(question, answer);
+        app.addExchange(question, answer, links);
       } catch {
-        app.addExchange(question, withSqueak(stripMedicalBoilerplate(reply(question, ctx))));
+        app.addExchange(question, withSqueak(stripMedicalBoilerplate(reply(question, ctx))), links);
       } finally {
         busy.current = false;
         setTyping(false);
@@ -129,7 +131,14 @@ export function ConsultPage() {
           <h1>AI 상담</h1>
           <p className="muted">뭐든 물어보세요.</p>
         </div>
-        <span className="spacer" />
+        <button
+          type="button"
+          className="text-btn"
+          disabled={typing || app.messages.length <= 1}
+          onClick={() => app.clearMessages()}
+        >
+          기록 지우기
+        </button>
       </header>
       {needsKey && (
         <div className="key-box">
@@ -176,16 +185,32 @@ export function ConsultPage() {
           ) : (
             <div key={message.id} className="msg-row">
               <img className="avatar" src="/consultant.jpg" alt="" />
-              <div className="bubble bot">
-                {(() => {
-                  const highlights = pickConsultHighlights(message.text, 4);
-                  return squeakLines(message.text).map((line, index) => (
-                    <Fragment key={`${message.id}-${index}`}>
-                      {index > 0 ? <br /> : null}
-                      <EmphasizedText text={line} phrases={highlights} />
-                    </Fragment>
-                  ));
-                })()}
+              <div className="bot-stack">
+                <div className="bubble bot">
+                  {(() => {
+                    const highlights = pickConsultHighlights(message.text, 4);
+                    return squeakLines(message.text).map((line, index) => (
+                      <Fragment key={`${message.id}-${index}`}>
+                        {index > 0 ? <br /> : null}
+                        <EmphasizedText text={line} phrases={highlights} />
+                      </Fragment>
+                    ));
+                  })()}
+                </div>
+                {message.links && message.links.length > 0 && (
+                  <div className="consult-links">
+                    {message.links.map((link) => (
+                      <button
+                        key={`${message.id}-${link.query}`}
+                        type="button"
+                        className="text-btn"
+                        onClick={() => navigate(`/search?q=${encodeURIComponent(link.query)}`)}
+                      >
+                        {link.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           ),

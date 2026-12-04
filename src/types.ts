@@ -60,10 +60,16 @@ export interface Entry {
   startDate: string;
 }
 
+export interface ConsultLink {
+  label: string;
+  query: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  links?: ConsultLink[];
 }
 
 export type ConditionId =
@@ -104,6 +110,8 @@ export interface Persisted {
   messages: ChatMessage[];
   alarms: AlarmMap;
   alarmFired: string[];
+  /** 알림 시트에서 확인한 알림 id */
+  noticeSeen: string[];
 }
 
 export const SLOTS: { id: Slot; label: string; hint: string }[] = [
